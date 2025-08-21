@@ -1,0 +1,13 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: selar-sample-api
+spec:
+  replicas: 1
+  template:
+    spec:
+      containers:
+      - name: selar-sample-api
+        env:
+        - name: ENVIRONMENT
+          value: "local"

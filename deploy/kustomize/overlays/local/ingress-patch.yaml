@@ -1,0 +1,16 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: selar-sample-api
+spec:
+  rules:
+  - host: local.selar.dev
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: selar-sample-api
+            port:
+              number: 80

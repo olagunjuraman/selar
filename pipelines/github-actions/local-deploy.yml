@@ -1,0 +1,59 @@
+name: Local Development Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        default: 'local'
+        type: choice
+        options:
+        - local
+        - dev
+
+jobs:
+  local-deploy:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup kubectl
+      uses: azure/setup-kubectl@v3
+
+    - name: Setup Terraform
+      uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: 1.6.0
+
+    - name: Build Docker image locally
+      run: |
+        cd apps/sample-api
+        docker build -t selar-sample-api:latest .
+
+    - name: Load image to kind cluster (if using kind)
+      run: |
+        if command -v kind &> /dev/null; then
+          kind load docker-image selar-sample-api:latest
+        fi
+
+    - name: Deploy using Terraform local-k8s module
+      run: |
+        cd modules/local-k8s
+        terraform init
+        terraform apply -auto-approve \
+          -var="namespace=${{ github.event.inputs.environment }}" \
+          -var="app_name=selar-sample-api" \
+          -var="image_tag=latest"
+
+    - name: Alternative: Deploy using Kustomize
+      if: failure()
+      run: |
+        kubectl apply -k deploy/kustomize/overlays/${{ github.event.inputs.environment }}
+
+    - name: Verify deployment
+      run: |
+        kubectl get pods -n ${{ github.event.inputs.environment }} || kubectl get pods
+        kubectl get services -n ${{ github.event.inputs.environment }} || kubectl get services
+        kubectl get ingress -n ${{ github.event.inputs.environment }} || kubectl get ingress

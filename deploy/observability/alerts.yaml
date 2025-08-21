@@ -1,0 +1,52 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: selar-sample-api-alerts
+  namespace: monitoring
+  labels:
+    prometheus: kube-prometheus
+    role: alert-rules
+spec:
+  groups:
+  - name: selar-sample-api.rules
+    rules:
+    - alert: SelarAPIHighErrorRate
+      expr: |
+        rate(http_requests_total{job="selar-sample-api",status=~"5.."}[5m]) /
+        rate(http_requests_total{job="selar-sample-api"}[5m]) > 0.1
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "High error rate detected for Selar Sample API"
+        description: "Error rate is {{ $value | humanizePercentage }} for the last 5 minutes"
+    
+    - alert: SelarAPIHighLatency
+      expr: |
+        histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{job="selar-sample-api"}[5m])) > 1
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "High latency detected for Selar Sample API"
+        description: "95th percentile latency is {{ $value }}s for the last 5 minutes"
+    
+    - alert: SelarAPIPodCrashLooping
+      expr: |
+        increase(kube_pod_container_status_restarts_total{namespace="prod",pod=~"selar-sample-api-.*"}[15m]) > 0
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Selar Sample API pod is crash looping"
+        description: "Pod {{ $labels.pod }} has restarted {{ $value }} times in the last 15 minutes"
+    
+    - alert: SelarAPILowReplicas
+      expr: |
+        kube_deployment_status_replicas_available{deployment="selar-sample-api",namespace="prod"} < 2
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Selar Sample API has low replica count"
+        description: "Only {{ $value }} replicas are available, expected at least 2"
